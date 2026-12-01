@@ -1,0 +1,89 @@
+
+=== 0. Size of the catalog ===
+products: 63 | category strings: 10
+
+=== 1. Does the category filter work? ===
+search("cable", category="Plumbing") returned:
+   P-0017  Cable Gland PG16             category = Cables & Wiring
+   P-0018  Cable Gland PG16             category = Cables & Wiring
+   P-0019  Cable Tie 200mm              category = Cables & Wiring
+   P-0020  Cable Trunking 25 x 16mm     category = Cables & Wiring
+   P-0021  Cable Lug 2.5mm              category = Cables & Wiring
+rows outside Plumbing: 5 of 5
+same result with no filter: True
+
+=== 2. Legacy paging past the end ===
+total matches for 'cable': 13
+strict, offset=500 : []
+legacy, offset=500 : ['P-0015', 'P-0016', 'P-0022']
+'read until empty' loop in legacy mode: 50 pages (never ends, stopped by safety limit)
+
+=== 3a. Category spelling ===
+'Electrical': ['P-0030', 'P-0031', 'P-0032', 'P-0033', '0090012']
+'Electricals': ['P-0034', 'P-0035', 'P-0036', '0090013']
+
+=== 3b. Product codes ===
+same code ignoring case: [[('P-0030', 'SW-2G-13A'), ('P-0031', 'sw-2g-13a')]]
+spaces around code     : [('P-0011', 'CBL-PVC-25 ')]
+lowercase code         : [('P-0031', 'sw-2g-13a')]
+code looks like a name : [('P-0055', 'Multi Purpose Lubricant Spray', 'WD-40/400ML')]
+
+=== 3c. Ids, prices, stock ===
+ids not like P-xxxx: ['0090012', '0090013']
+price is null      : [('P-0053', 'Safety Boots Size 7'), ('0090012', 'Copper Busbar 100A')]
+stock is null      : [('P-0008', 'Self Tapping Screw 4 x 30mm')]
+stock is zero      : [('P-0028', 'Distribution Board 8 Way SPN')]
+
+=== 4. Rows too big for a 2,000 character tool result ===
+   P-0061: 3808 characters <-- OVER 2,000
+   P-0028: 331 characters 
+   P-0029: 271 characters 
+
+=== 5. Eval target with no price ===
+{'id': 'P-0053', 'name': 'Safety Boots Size 7', 'price': None, 'stock': 75}
+
+=== NEW 1. Two codes that look the same, one typed with long dashes ===
+   P-0023 MCB 63A           code=MCB-63A-C  non ASCII: none
+   P-0024 MCB 63A Curve C   code=MCB–63A–C  non ASCII: ['0x2013', '0x2013']
+exactly equal? False | equal after fixing the dashes? True
+user types "MCB-63A-C", search() top 2: [('P-0023', 'MCB 63A'), ('P-0024', 'MCB 63A Curve C')]
+
+=== NEW 2. Full stops stick to words, so words at sentence end are lost ===
+P-0051 description: Anti-fog polycarbonate safety goggles, clear lens, indirect vents.
+search("vents")  -> []
+search("vents.") -> ['P-0051']
+
+=== NEW 3. Returned rows are the live records, not copies ===
+price was 1.85, caller changed its copy, service now says 0.01
+
+=== NEW 4. search_async is not really async ===
+search_async ran the search on thread: MainThread (the event loop thread, so it blocks everything else)
+
+=== NEW 5. Negative offset returns rows from the end ===
+offset=0  : ['P-0017', 'P-0018', 'P-0019']
+offset=-5 : ['P-0013', 'P-0014', 'P-0015'] (rows from near the end, no error raised)
+
+=== NEW 6. Same product listed twice, name and code mixed up ===
+   P-0042 name='TORQMAX' code='HT-TQW-BRAND' price=265.0 stock=40
+   P-0043 name='Torque Wrench 1/2 inch Drive 40-210Nm' code='TORQMAX' price=265.0 stock=40
+
+=== NEW 7. Two different products with the same name ===
+   P-0017 'Cable Gland PG16' price=1.3 | Nylon cable gland, PG16 thread, IP68 when correctly torqued.
+   P-0018 'Cable Gland PG16' price=1.55 | Brass cable gland, PG16 thread, nickel plated, IP68.
+
+=== NEW 8. P-0055 name and code are swapped, so 'wd40' finds nothing ===
+   name='WD-40/400ML' code='Multi Purpose Lubricant Spray'
+   search("wd40") -> []
+
+=== Baseline: CatalogService keyword ranking on the 20 eval queries ===
+top 1 correct: 10/20
+   FAIL 'armoured cable 6mm': wanted P-0022, got P-0013
+   FAIL 'TORQMAX': wanted P-0043, got P-0042
+   FAIL 'wd40': wanted P-0055, got None
+   FAIL 'elcb': wanted P-0026, got None
+   FAIL 'hard hat with vents': wanted P-0049, got P-0016
+   FAIL 'rust loosener can': wanted P-0055, got P-0061
+   FAIL 'disposable hand protection': wanted P-0050, got P-0029
+   FAIL 'fluorescent worker jacket': wanted P-0052, got None
+   FAIL 'spike arrestor for switchboard': wanted P-0029, got P-0002
+   FAIL 'dynabolt': wanted P-0007, got None

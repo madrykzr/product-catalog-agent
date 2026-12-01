@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.cache/
+_to_delete/
+*.log
+docs/run_log.txt
+HANDOFF.md
+STUDY_NOTES.md
